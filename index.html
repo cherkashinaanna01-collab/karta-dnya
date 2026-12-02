@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Карта поддержки дня</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+      color: #333; min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 16px; text-align: center;
+    }
+    .container { max-width: 400px; width: 100%; }
+    .streak-badge {
+      display: inline-block; background: #ffffff; padding: 6px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 600; color: #8e44ad; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 12px;
+    }
+    h1 { font-size: 24px; font-weight: 700; color: #2c3e50; margin-bottom: 6px; }
+    .subtitle { font-size: 14px; color: #6c7a89; margin-bottom: 16px; line-height: 1.4; }
+    .categories { display: flex; gap: 6px; margin-bottom: 16px; justify-content: center; flex-wrap: wrap; }
+    .cat-btn {
+      background: #ffffff; border: 1px solid #e0d4eb; color: #6c7a89; padding: 6px 12px;
+      border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .cat-btn.active { background: #8e44ad; color: #ffffff; border-color: #8e44ad; }
+    .card-scene { width: 280px; height: 360px; margin: 0 auto 20px; perspective: 1000px; cursor: pointer; }
+    .card {
+      width: 100%; height: 100%; position: relative; transition: transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,0.1);
+    }
+    .card.is-flipped { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 22px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+    }
+    .card-front { background: linear-gradient(145deg, #a18cd1 0%, #fbc2eb 100%); color: white; border: 4px solid #fff; }
+    .card-front .icon { font-size: 48px; margin-bottom: 14px; }
+    .card-front p { font-size: 16px; font-weight: 500; opacity: 0.95; line-height: 1.4; }
+    .deck-count { margin-top: 12px; font-size: 12px; background: rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 12px; }
+    .card-back { background: #ffffff; color: #2c3e50; transform: rotateY(180deg); border: 2px solid #f0e6f6; justify-content: space-between; }
+    .card-tag { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #9b59b6; font-weight: 700; background: #f8f0fc; padding: 4px 10px; border-radius: 10px; }
+    .card-text { font-size: 17px; line-height: 1.5; font-weight: 500; color: #2c3e50; }
+    .card-footer { font-size: 12px; color: #95a5a6; }
+    .buttons { display: flex; flex-direction: column; gap: 10px; }
+    .action-btn { width: 100%; padding: 14px 20px; border: none; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #8e44ad; color: white; box-shadow: 0 4px 12px rgba(142,68,173,0.25); }
+    .btn-share { background: #2787f5; color: white; box-shadow: 0 4px 12px rgba(39,135,245,0.25); display: none; }
+    .btn-secondary { background: #e8ecf1; color: #576574; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="streak-badge" id="streakBadge">Дней заботы о себе: 1 🌿</div>
+    <h1>Карта поддержки дня</h1>
+    <p class="subtitle">Выбери запрос, сделай вдох и нажми на карту</p>
+    <div class="categories">
+      <button class="cat-btn active" onclick="setCategory('all', this)">✨ Все (100)</button>
+      <button class="cat-btn" onclick="setCategory('calm', this)">🌿 Спокойствие</button>
+      <button class="cat-btn" onclick="setCategory('strength', this)">🔥 Вера в себя</button>
+      <button class="cat-btn" onclick="setCategory('love', this)">🤍 Тепло и любовь</button>
+    </div>
+    <div class="card-scene" onclick="drawCard()">
+      <div class="card" id="card">
+        <div class="card-face card-front">
+          <div class="icon">✨</div>
+          <p>Нажми, чтобы получить<br>послание на сегодня</p>
+          <div class="deck-count" id="deckCount">В колоде: 100 карт</div>
+        </div>
+        <div class="card-face card-back">
+          <div class="card-tag" id="cardCategoryTag">Послание дня</div>
+          <div class="card-text" id="messageText">...</div>
+          <div class="card-footer">Бережно к себе 🤍</div>
+        </div>
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="action-btn btn-primary" id="drawBtn" onclick="drawCard()">Вытянуть карту дня ✨</button>
+      <button class="action-btn btn-share" id="shareBtn" onclick="shareCard()">Поделиться на стене 💌</button>
+      <button class="action-btn btn-secondary" id="resetBtn" onclick="resetCard()">Вернуть в колоду 🌿</button>
+    </div>
+  </div>
+  <script>
+    if (window.vkBridge) { vkBridge.send("VKWebAppInit", {}); }
+    const deck = [
+      { cat: 'calm', tag: 'Спокойствие', text: 'Ты делаешь достаточно. Разреши себе сегодня немного замедлиться и выдохнуть.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Отдых — это не лень, а важная часть пути. Побудь в тишине хотя бы 10 минут.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Отпусти то, что ты не можешь контролировать. Сосредоточься на тепле внутри.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Сделай глоток тёплого чая или воды. Вернись в настоящий момент: здесь и сейчас безопасно.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Не обязательно решать все задачи сегодня. Выбери одну самую важную, а остальное подождёт.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Расслабь плечи, опусти их вниз и разжми челюсть. Твоему телу можно отдохнуть.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Тишина внутри тебя всегда доступна — стоит лишь на минуту закрыть глаза.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Мир не рухнет, если ты сегодня позволишь себе просто полежать и ничего не делать.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Тревога — это всего лишь мысли, а не реальность. Ты в безопасности.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Иногда лучший шаг вперёд — это вовремя сделанная пауза.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Пусть этот день пройдёт в твоём комфортном темпе, без спешки и суеты.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Ты не обязан(а) соответствовать чужим ожиданиям и срокам. Живи в своём ритме.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Выдохни всё напряжение дня. Завтра будут новые силы и новые решения.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Даже самому сильному человеку нужна тихая гавань. Стань ею для себя сегодня.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Перестань листать ленту новостей на полчаса. Подари своим глазам и уму тишину.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Всё идёт так, как нужно. Доверься течению жизни и не торопи события.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Если день выдался тяжёлым — просто ляг спать пораньше. Утро мудренее.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Твоя ценность не измеряется количеством выполненных за день дел.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Сделай три глубоких вдоха и медленных выдоха. Почувствуй опору под ногами.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Разреши себе не знать всех ответов прямо сейчас. Всё прояснится со временем.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Будь к себе таким же мягким, как к уставшему другу.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Отложи телефон в сторону и посмотри в окно. Жизнь происходит прямо сейчас.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Ты имеешь полное право сказать «нет» тому, что забирает твои силы.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Усталость — это сигнал организма о заботе, а не повод ругать себя.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Пусть сегодня тебя окружают только спокойные мысли и уютные мелочи.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Не бери на себя ответственность за настроение других людей. Береги свой ресурс.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Замедлись. Самые важные вещи в жизни невозможно рассмотреть на бегу.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Сегодня идеальный вечер для тёплого пледа, любимой музыки или хорошей книги.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Каждая буря рано или поздно стихает. И эта тоже обязательно пройдёт.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Позволь себе побыть в одиночестве, если чувствуешь, что батарейка на нуле.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Не пытайся сделать идеально. Сделай так, как получается прямо сейчас — этого хватит.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Твой внутренний мир важнее внешнего шума. Защищай своё спокойствие.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Всё, что должно случиться — случится вовремя. Не подгоняй время.' },
+      { cat: 'calm', tag: 'Спокойствие', text: 'Прямо сейчас тебе никуда не нужно бежать. Просто побудь в моменте.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Маленькие шаги тоже ведут к большим переменам. Гордись тем, что уже пройдено.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты сильнее, чем думаешь, и способнее, чем привык(ла) считать.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Вспомни, сколько всего ты уже преодолел(а). Ты справишься и с этим.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Внутри тебя уже есть все ответы. Просто прислушайся к себе чуть внимательнее.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Не сравнивай своё начало с чьей-то серединой. У тебя свой уникальный путь.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Позволь себе ошибаться. Ошибки — это просто опыт, а не оценка твоей личности.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Даже если сегодня пасмурно, солнце никуда не исчезло. Оно скоро выглянет.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Твои мечты даны тебе не просто так — у тебя есть силы воплотить их в жизнь.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Сделай первый шаг, даже если не видишь всю лестницу целиком.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты не обязан(а) быть идеальным(ой), чтобы быть достойным(ой) успеха.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Каждый твой день — это новая чистая страница. Ты можешь начать заново в любой момент.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Твой голос и твоё мнение имеют значение. Не бойся заявлять о себе.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Страх перед новым — это нормально. Бойся, но всё равно пробуй.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты обладаешь уникальным набором талантов, которого нет больше ни у кого в мире.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Трудности не ломают тебя, а делают мудрее и глубже.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Доверяй своей интуиции — она знает дорогу лучше, чем чужие советы.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Сегодня отличный день, чтобы сделать то, что ты давно откладывал(а).' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Не обесценивай свои победы, даже если они кажутся тебе незначительными.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты уже прошёл(ла) 100% своих самых сложных дней. Это впечатляющий результат.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Верь в свои силы даже тогда, когда в них ещё никто не верит.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Любой большой путь начинается с одного маленького решения не сдаваться.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты имеешь право менять свои цели, планы и взгляды, если чувствуешь, что вырос(ла).' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Пусть твоя внутренняя опора будет крепче любых внешних обстоятельств.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Не жди идеального момента — возьми обычный момент и сделай его удачным.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'В тебе горит свет, который способен согреть и тебя, и людей вокруг.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты справишься. Может быть, не сразу и не без волнения, но обязательно справишься.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Твоё упорство обязательно принесёт плоды. Просто дай семенам время прорасти.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Смелость — это не отсутствие страха, а решение идти вперёд вопреки ему.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Ты заслуживаешь самого лучшего, что может предложить эта жизнь.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Перестань извиняться за то, что занимаешь место в этом мире. Ты здесь по праву.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Каждый твой опыт — это кирпичик в фундаменте твоего будущего.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'Посмотри на себя глазами человека, который искренне тобой восхищается.' },
+      { cat: 'strength', tag: 'Вера в себя', text: 'У тебя всё получится. И даже больше, чем ты можешь сейчас представить.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Твои чувства важны. Не ругай себя за грусть или усталость — просто обними себя мысленно.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Сегодня отличный день, чтобы выбрать себя и сделать что-то приятное без повода.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Похвали себя прямо сейчас хотя бы за одну мелочь, с которой удалось справиться.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты заслуживаешь любви, заботы и добрых слов — особенно от самого себя.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Любовь к себе начинается с разрешения быть живым, неидеальным и разным.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Порадуй себя сегодня чем-то вкусным, красивым или просто приятным.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Твоё тело — твой верный дом. Поблагодари его за то, что оно носит тебя по жизни.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты достоин(на) тепла просто потому, что ты есть. Это не нужно заслуживать.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Говори с собой так, как говоришь с любимым человеком или маленьким ребёнком.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Разреши себе принимать помощь и комплименты с лёгкостью и благодарностью.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'В мире нет никого точно такого же, как ты. В этом твоя главная красота.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Береги своё сердце от людей и слов, которые заставляют тебя чувствовать себя хуже.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты прекрасен(на) в своей искренности, даже когда сомневаешься или грустишь.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Сделай себе небольшой подарок сегодня — хотя бы полчаса любимого занятия.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Прости себя за прошлые ошибки. Тогда ты поступал(а) так, как умел(а).' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Твоя доброта делает этот мир теплее. Не забывай делиться ею и с собой.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Отношения с самим собой — самые длинные в жизни. Сделай их тёплыми и дружными.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Улыбнись своему отражению в зеркале. Там смотрит человек, который очень старается.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты имеешь право плакать, злиться или радоваться. Все твои эмоции нормальны.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Забота о себе — это не эгоизм, а базовое уважение к своей жизни.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Пусть сегодня в твоём дне будет больше нежности и меньше самокритики.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты не обязан(а) всем нравиться. Главное — нравиться самому себе.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Окружай себя вещами, песнями и людьми, рядом с которыми душа отдыхает.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Поблагодари себя за то, что не сдаёшься и продолжаешь искать свет.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Твоё сердце умеет любить глубоко и красиво. Береги этот дар.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Позволь себе быть счастливым(ой) прямо сейчас, не дожидаясь особого повода.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты — самый главный человек в своей жизни. Относись к себе как к драгоценности.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Пусть этот день принесёт тебе неожиданную радость или тёплое сообщение.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Не ругай себя за слабости — в них часто прячется твоя человечность и чуткость.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Ты заслуживаешь отношений и дружбы, где тебя ценят и слышат.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Обними себя за плечи. Ты молодец, даже если сегодня получилось сделать совсем немного.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Твоя улыбка способна украсить чей-то день. Начни с того, чтобы улыбнуться себе.' },
+      { cat: 'love', tag: 'Тепло и любовь', text: 'Всё хорошее, что ты отдаёшь миру, обязательно вернётся к тебе сторицей.' }
+    ];
+        const card = document.getElementById('card');
+    const messageText = document.getElementById('messageText');
+    const cardCategoryTag = document.getElementById('cardCategoryTag');
+    const deckCount = document.getElementById('deckCount');
+    const drawBtn = document.getElementById('drawBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const streakBadge = document.getElementById('streakBadge');
+
+    let currentCategory = 'all';
+    let isFlipped = false;
+    let currentCard = null;
+
+    function updateStreak() {
+      const today = new Date().toDateString();
+      const lastVisit = localStorage.getItem('karta_last_visit');
+      let streak = parseInt(localStorage.getItem('karta_streak') || '0', 10);
+
+      if (lastVisit !== today) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        streak = (lastVisit === yesterday.toDateString()) ? streak + 1 : 1;
+        localStorage.setItem('karta_last_visit', today);
+        localStorage.setItem('karta_streak', streak.toString());
+      }
+      streakBadge.textContent = `Дней заботы о себе: ${streak} 🔥`;
+    }
+
+    function setCategory(cat, btnElement) {
+      currentCategory = cat;
+      document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+      const filtered = getFilteredDeck();
+      deckCount.textContent = `В колоде: ${filtered.length} карт`;
+      if (isFlipped) resetCard();
+    }
+
+    function getFilteredDeck() {
+      return currentCategory === 'all' ? deck : deck.filter(item => item.cat === currentCategory);
+    }
+
+    function drawCard() {
+      if (isFlipped) return;
+      const filtered = getFilteredDeck();
+      currentCard = filtered[Math.floor(Math.random() * filtered.length)];
+
+      cardCategoryTag.textContent = currentCard.tag;
+      messageText.textContent = currentCard.text;
+      card.classList.add('is-flipped');
+      isFlipped = true;
+
+      if (window.vkBridge) {
+        vkBridge.send("VKWebAppTapticNotificationOccurred", { type: "success" }).catch(() => {});
+      }
+
+      drawBtn.style.display = 'none';
+      shareBtn.style.display = 'block';
+      resetBtn.style.display = 'block';
+    }
+
+    function resetCard() {
+      card.classList.remove('is-flipped');
+      isFlipped = false;
+      shareBtn.style.display = 'none';
+      resetBtn.style.display = 'none';
+      drawBtn.style.display = 'block';
+    }
+
+    function shareCard() {
+      if (!currentCard) return;
+      const appUrl = "https://vk.com/app54907872";
+      const postText = `Моя карта поддержки на сегодня (${currentCard.tag}) 🤍\n\n«${currentCard.text}»\n\nВытянуть свою карту можно здесь: ${appUrl}`;
+      
+      if (window.vkBridge) {
+        vkBridge.send("VKWebAppShowWallPostBox", {
+          message: postText,
+          attachments: appUrl
+        }).catch(() => {});
+      }
+    }
+
+    updateStreak();
+  </script>
+</body>
+</html>
